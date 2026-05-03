@@ -459,8 +459,6 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				}
 			}
 
-			applyPublishTimeFilter(q, collection, hasSuperuserAuth)
-
 			return nil
 		}
 
@@ -583,8 +581,6 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 					return err
 				}
 			}
-
-			applyPublishTimeFilter(q, collection, requestInfo.HasSuperuserAuth())
 
 			return nil
 		}
@@ -779,8 +775,13 @@ func hasAuthManageAccess(app core.App, requestInfo *core.RequestInfo, collection
 
 // applyPublishTimeFilter adds a WHERE clause to filter out unpublished records
 // for non-superuser requests. Records are considered published if:
-// - publishAt is empty (zero value), OR
+// - publishAt is NOT empty (non-zero value), AND
 // - publishAt <= current time
+//
+// Semantics:
+// - publishAt is empty/null -> "Draft" (not visible)
+// - publishAt > now -> "Scheduled" (not visible yet)
+// - publishAt <= now -> "Published" (visible)
 //
 // This filter is only applied to base collections.
 func applyPublishTimeFilter(
@@ -803,7 +804,7 @@ func applyPublishTimeFilter(
 
 	expr := dbx.NewExp(
 		fmt.Sprintf(
-			"([[%s.%s]] = '' OR [[%s.%s]] <= {:now})",
+			"[[%s.%s]] != '' AND [[%s.%s]] <= {:now}",
 			tableName, publishAtColumn,
 			tableName, publishAtColumn,
 		),
