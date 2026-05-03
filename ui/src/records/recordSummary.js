@@ -55,6 +55,44 @@ window.app.components.recordSummary = function(record, meta = null) {
         },
     });
 
+    function renderPresentableFields() {
+        const result = [];
+
+        function add(val) {
+            if (val == null || val == "") {
+                val = t.span({ className: "missing-value" });
+            }
+
+            result.push(val);
+        }
+
+        for (const field of local.presentableFields) {
+            const viewFunc = app.fieldTypes[field.type]?.view;
+            if (viewFunc) {
+                const val = viewFunc({
+                    short: true,
+                    get record() {
+                        return record;
+                    },
+                    get field() {
+                        return field;
+                    },
+                    get meta() {
+                        return meta;
+                    },
+                });
+                add(val);
+            } else {
+                const values = app.utils.toArray(record[field.name]).splice(0, 3);
+                for (const val of values) {
+                    add(val);
+                }
+            }
+        }
+
+        return result;
+    }
+
     return t.div(
         { className: "label record-summary" },
         t.i({
@@ -75,41 +113,18 @@ window.app.components.recordSummary = function(record, meta = null) {
             },
         }),
         () => {
-            const result = [];
-
-            function add(val) {
-                if (val == null || val == "") {
-                    val = t.span({ className: "missing-value" });
-                }
-
-                result.push(val);
-            }
-
-            for (const field of local.presentableFields) {
-                const viewFunc = app.fieldTypes[field.type]?.view;
-                if (viewFunc) {
-                    const val = viewFunc({
-                        short: true,
-                        get record() {
-                            return record;
-                        },
-                        get field() {
-                            return field;
-                        },
-                        get meta() {
-                            return meta;
-                        },
-                    });
-                    add(val);
-                } else {
-                    const values = app.utils.toArray(record[field.name]).splice(0, 3);
-                    for (const val of values) {
-                        add(val);
-                    }
+            const hasPublish = window.app.records?.hasPublishCapability(local.collection);
+            if (hasPublish) {
+                const status = window.app.records?.getPublishStatus(record, local.collection);
+                const badge = window.app.records?.createStatusBadge(status);
+                if (badge) {
+                    return [
+                        badge,
+                        ...renderPresentableFields(),
+                    ];
                 }
             }
-
-            return result;
+            return renderPresentableFields();
         },
     );
 };

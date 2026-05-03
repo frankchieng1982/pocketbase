@@ -1105,11 +1105,17 @@ func (m *Record) SetPublishAt(publishAt types.DateTime) {
 
 // IsPublished checks if the record is considered published.
 // A record is considered published if:
+// - collection is a base collection, AND
 // - publishAt field is NOT zero/empty, AND
 // - publishAt <= current time
 //
-// Note: If the collection doesn't have a publishAt field, this method always returns true.
+// Note: If the collection is not a base collection or doesn't have a publishAt field,
+// this method always returns true (record is considered published/visible).
 func (m *Record) IsPublished() bool {
+	if !m.Collection().IsBase() {
+		return true
+	}
+
 	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
 	if field == nil {
 		return true
@@ -1125,10 +1131,16 @@ func (m *Record) IsPublished() bool {
 
 // IsDraft checks if the record is a draft.
 // A record is considered a draft if:
+// - collection is a base collection, AND
 // - publishAt field is zero/empty
 //
-// Note: If the collection doesn't have a publishAt field, this method returns false.
+// Note: If the collection is not a base collection or doesn't have a publishAt field,
+// this method returns false (not a draft).
 func (m *Record) IsDraft() bool {
+	if !m.Collection().IsBase() {
+		return false
+	}
+
 	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
 	if field == nil {
 		return false
@@ -1139,11 +1151,17 @@ func (m *Record) IsDraft() bool {
 
 // IsScheduled checks if the record is scheduled for future publication.
 // A record is considered scheduled if:
+// - collection is a base collection, AND
 // - publishAt field is NOT zero/empty, AND
 // - publishAt > current time
 //
-// Note: If the collection doesn't have a publishAt field, this method returns false.
+// Note: If the collection is not a base collection or doesn't have a publishAt field,
+// this method returns false (not scheduled).
 func (m *Record) IsScheduled() bool {
+	if !m.Collection().IsBase() {
+		return false
+	}
+
 	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
 	if field == nil {
 		return false
@@ -1159,11 +1177,15 @@ func (m *Record) IsScheduled() bool {
 
 // PublishStatus returns the publication status of the record.
 // Possible return values:
-// - "draft" - publishAt is empty/zero
-// - "scheduled" - publishAt is set to a future time
-// - "published" - publishAt is set to a past/current time
-// - "" (empty) - collection doesn't have publishAt field
+// - "draft" - publishAt is empty/zero (only for base collections)
+// - "scheduled" - publishAt is set to a future time (only for base collections)
+// - "published" - publishAt is set to a past/current time (only for base collections)
+// - "" (empty) - collection is not a base collection or doesn't have publishAt field
 func (m *Record) PublishStatus() string {
+	if !m.Collection().IsBase() {
+		return ""
+	}
+
 	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
 	if field == nil {
 		return ""
