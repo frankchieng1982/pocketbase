@@ -494,6 +494,49 @@ function recordUpsertModal(collection, rawRecord, modalSettings) {
                             }),
                         );
                     },
+                    // publish status indicator
+                    () => {
+                        const hasPublish = window.app.records?.hasPublishCapability(collection);
+                        if (!hasPublish) {
+                            return;
+                        }
+
+                        const status = window.app.records?.getPublishStatus(data.record, collection);
+                        const label = window.app.records?.getPublishStatusLabel(status);
+                        const hint = window.app.records?.getPublishStatusHint(status);
+                        const badgeClass = window.app.records?.getPublishStatusBadgeClass(status);
+
+                        if (!status || !label) {
+                            return;
+                        }
+
+                        let alertClass = "alert flex gap-sm ";
+                        switch (status) {
+                            case window.app.records?.PUBLISH_STATUS?.DRAFT:
+                                alertClass += "muted";
+                                break;
+                            case window.app.records?.PUBLISH_STATUS?.SCHEDULED:
+                                alertClass += "warning";
+                                break;
+                            case window.app.records?.PUBLISH_STATUS?.PUBLISHED:
+                                alertClass += "success";
+                                break;
+                            default:
+                                alertClass += "info";
+                        }
+
+                        return t.div(
+                            { className: "col-12" },
+                            t.div(
+                                { className: alertClass },
+                                t.div(
+                                    { className: "content flex gap-sm items-center" },
+                                    t.span({ className: badgeClass }, label),
+                                    t.span({ className: "txt-hint" }, hint),
+                                ),
+                            ),
+                        );
+                    },
                     // special collection fields
                     () => {
                         if (!data.isAuthCollection) {

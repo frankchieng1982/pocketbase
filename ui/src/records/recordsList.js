@@ -595,7 +595,18 @@ window.app.components.recordsList = function(propsArg = {}) {
                             // columns,
                             t.td(
                                 { className: "col-meta" },
-                                t.i({ className: "ri-arrow-right-line m-r-10", ariaHidden: true }),
+                                () => {
+                                    const hasPublish = window.app.records?.hasPublishCapability(props.collection);
+                                    if (!hasPublish) {
+                                        return t.i({ className: "ri-arrow-right-line m-r-10", ariaHidden: true });
+                                    }
+                                    const status = window.app.records?.getPublishStatus(record, props.collection);
+                                    const badge = window.app.records?.createStatusBadge(status);
+                                    return [
+                                        badge,
+                                        t.i({ className: "ri-arrow-right-line m-l-10", ariaHidden: true }),
+                                    ];
+                                },
                             ),
                         );
                     });
