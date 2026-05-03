@@ -1093,6 +1093,36 @@ func (m *Record) FindFileFieldByFile(filename string) *FileField {
 	return nil
 }
 
+// PublishAt returns the "publishAt" record field value (usually available with Base collections).
+func (m *Record) PublishAt() types.DateTime {
+	return m.GetDateTime(FieldNamePublishAt)
+}
+
+// SetPublishAt sets the "publishAt" record field value (usually available with Base collections).
+func (m *Record) SetPublishAt(publishAt types.DateTime) {
+	m.Set(FieldNamePublishAt, publishAt)
+}
+
+// IsPublished checks if the record is considered published.
+// A record is considered published if:
+// - publishAt field is zero/empty, OR
+// - publishAt <= current time
+//
+// Note: If the collection doesn't have a publishAt field, this method always returns true.
+func (m *Record) IsPublished() bool {
+	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
+	if field == nil {
+		return true
+	}
+
+	publishAt := m.PublishAt()
+	if publishAt.IsZero() {
+		return true
+	}
+
+	return !publishAt.After(types.NowDateTime())
+}
+
 // DBExport implements the [DBExporter] interface and returns a key-value
 // map with the data to be persisted when saving the Record in the database.
 func (m *Record) DBExport(app App) (map[string]any, error) {

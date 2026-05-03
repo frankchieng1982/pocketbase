@@ -18,6 +18,7 @@ import (
 	"github.com/pocketbase/pocketbase/tools/router"
 	"github.com/pocketbase/pocketbase/tools/search"
 	"github.com/pocketbase/pocketbase/tools/security"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 // bindRecordCrudApi registers the record crud api endpoints and
@@ -76,6 +77,8 @@ func recordsList(e *core.RequestEvent) error {
 
 	// hidden fields are searchable only by superusers
 	fieldsResolver.SetAllowHiddenFields(requestInfo.HasSuperuserAuth())
+
+	applyPublishTimeFilter(query, collection, requestInfo.HasSuperuserAuth())
 
 	searchProvider := search.NewProvider(fieldsResolver).Query(query)
 
@@ -182,6 +185,9 @@ func recordView(e *core.RequestEvent) error {
 				return err
 			}
 		}
+
+		applyPublishTimeFilter(q, collection, requestInfo.HasSuperuserAuth())
+
 		return nil
 	}
 
@@ -452,6 +458,9 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 					return err
 				}
 			}
+
+			applyPublishTimeFilter(q, collection, hasSuperuserAuth)
+
 			return nil
 		}
 
@@ -574,6 +583,9 @@ func recordDelete(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 					return err
 				}
 			}
+
+			applyPublishTimeFilter(q, collection, requestInfo.HasSuperuserAuth())
+
 			return nil
 		}
 
@@ -763,4 +775,40 @@ func hasAuthManageAccess(app core.App, requestInfo *core.RequestInfo, collection
 	err = query.Limit(1).Row(&exists)
 
 	return err == nil && exists > 0
+}
+
+// applyPublishTimeFilter adds a WHERE clause to filter out unpublished records
+// for non-superuser requests. Records are considered published if:
+// - publishAt is empty (zero value), OR
+// - publishAt <= current time
+//
+// This filter is only applied to base collections.
+func applyPublishTimeFilter(
+	query *dbx.SelectQuery,
+	collection *core.Collection,
+	hasSuperuserAuth bool,
+) {
+	if hasSuperuserAuth || !collection.IsBase() {
+		return
+	}
+
+	publishAtField := collection.Fields.GetByName(core.FieldNamePublishAt)
+	if publishAtField == nil {
+		return
+	}
+
+	now := time.Now().UTC().Format(types.DefaultDateLayout)
+	publishAtColumn := inflector.Columnify(core.FieldNamePublishAt)
+	tableName := inflector.Columnify(collection.Name)
+
+	expr := dbx.NewExp(
+		fmt.Sprintf(
+			"([[%s.%s]] = '' OR [[%s.%s]] <= {:now})",
+			tableName, publishAtColumn,
+			tableName, publishAtColumn,
+		),
+		dbx.Params{"now": now},
+	)
+
+	query.AndWhere(expr)
 }
