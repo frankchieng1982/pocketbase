@@ -26,6 +26,7 @@ const (
 	FieldNameVerified        = "verified"
 	FieldNameTokenKey        = "tokenKey"
 	FieldNamePassword        = "password"
+	FieldNamePublishAt       = "publishAt"
 )
 
 // SystemFields returns special internal field names that are usually readonly.

@@ -1093,6 +1093,94 @@ func (m *Record) FindFileFieldByFile(filename string) *FileField {
 	return nil
 }
 
+// PublishAt returns the "publishAt" record field value (usually available with Base collections).
+func (m *Record) PublishAt() types.DateTime {
+	return m.GetDateTime(FieldNamePublishAt)
+}
+
+// SetPublishAt sets the "publishAt" record field value (usually available with Base collections).
+func (m *Record) SetPublishAt(publishAt types.DateTime) {
+	m.Set(FieldNamePublishAt, publishAt)
+}
+
+// IsPublished checks if the record is considered published.
+// A record is considered published if:
+// - publishAt field is NOT zero/empty, AND
+// - publishAt <= current time
+//
+// Note: If the collection doesn't have a publishAt field, this method always returns true.
+func (m *Record) IsPublished() bool {
+	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
+	if field == nil {
+		return true
+	}
+
+	publishAt := m.PublishAt()
+	if publishAt.IsZero() {
+		return false // Draft
+	}
+
+	return !publishAt.After(types.NowDateTime())
+}
+
+// IsDraft checks if the record is a draft.
+// A record is considered a draft if:
+// - publishAt field is zero/empty
+//
+// Note: If the collection doesn't have a publishAt field, this method returns false.
+func (m *Record) IsDraft() bool {
+	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
+	if field == nil {
+		return false
+	}
+
+	return m.PublishAt().IsZero()
+}
+
+// IsScheduled checks if the record is scheduled for future publication.
+// A record is considered scheduled if:
+// - publishAt field is NOT zero/empty, AND
+// - publishAt > current time
+//
+// Note: If the collection doesn't have a publishAt field, this method returns false.
+func (m *Record) IsScheduled() bool {
+	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
+	if field == nil {
+		return false
+	}
+
+	publishAt := m.PublishAt()
+	if publishAt.IsZero() {
+		return false
+	}
+
+	return publishAt.After(types.NowDateTime())
+}
+
+// PublishStatus returns the publication status of the record.
+// Possible return values:
+// - "draft" - publishAt is empty/zero
+// - "scheduled" - publishAt is set to a future time
+// - "published" - publishAt is set to a past/current time
+// - "" (empty) - collection doesn't have publishAt field
+func (m *Record) PublishStatus() string {
+	field := m.Collection().Fields.GetByName(FieldNamePublishAt)
+	if field == nil {
+		return ""
+	}
+
+	publishAt := m.PublishAt()
+	if publishAt.IsZero() {
+		return "draft"
+	}
+
+	if publishAt.After(types.NowDateTime()) {
+		return "scheduled"
+	}
+
+	return "published"
+}
+
 // DBExport implements the [DBExporter] interface and returns a key-value
 // map with the data to be persisted when saving the Record in the database.
 func (m *Record) DBExport(app App) (map[string]any, error) {
